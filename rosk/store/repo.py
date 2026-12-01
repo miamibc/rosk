@@ -5,11 +5,22 @@ for synchronization in the same transaction.
 """
 
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from ..core import quickparse
 from ..i18n import _
 from .db import Store, now_iso
+
+
+def _local_day(ts):
+    """Local calendar date of a UTC ISO timestamp like 2026-12-01T10:00:00.000Z."""
+    if not ts:
+        return None
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
+    except ValueError:
+        return None
+
 
 TASK_MOVE_FIELDS = {"collection_id", "parent_id", "position"}
 
@@ -83,6 +94,21 @@ class Repo:
         today = (today or date.today()).isoformat()
         return self.store.items("kind='task' AND status='open' AND due_date IS NOT NULL AND due_date<=?",
                                 (today,), order="due_date, position, created_at DESC")
+
+    def undated_tasks(self):
+        """Open top-level tasks without a due date."""
+        return self.store.items("kind='task' AND status='open' AND due_date IS NULL AND parent_id IS NULL",
+                                order="position, created_at DESC")
+
+    def done_today(self, today=None):
+        """Tasks completed today (local time) or done tasks due today."""
+        today = today or date.today()
+        # completed_at is UTC: take a two-day window, then compare local dates
+        since = (today - timedelta(days=1)).isoformat()
+        rows = self.store.items("kind='task' AND status='done' AND hidden=0 "
+                                "AND (completed_at>=? OR due_date=?)", (since, today.isoformat()),
+                                order="completed_at DESC")
+        return [r for r in rows if r["due_date"] == today.isoformat() or _local_day(r["completed_at"]) == today]
 
     def upcoming_tasks(self, today=None):
         today = (today or date.today()).isoformat()

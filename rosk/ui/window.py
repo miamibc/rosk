@@ -397,14 +397,28 @@ class MainWindow(Adw.ApplicationWindow):
             items = self.repo.today_tasks(today)
             overdue = [i for i in items if i["due_date"] < today.isoformat()]
             due_today = [i for i in items if i["due_date"] == today.isoformat()]
+            undated = self.repo.undated_tasks()
+            done = self.repo.done_today(today)
             if overdue:
                 self.list.append(GroupHeader(_("Overdue"), "overdue"))
                 for i in overdue:
                     n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
             if due_today:
-                if overdue:
+                if overdue or undated or done:
                     self.list.append(GroupHeader(_("Today"), "today"))
                 for i in due_today:
+                    n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
+            if undated:
+                self.list.append(GroupHeader(_("No date")))
+                for i in undated:
+                    n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
+                    # dated subtasks are already listed above or belong to Upcoming
+                    for child in self.repo.children(i["id"]):
+                        if child["status"] != "done" and not child["due_date"]:
+                            self._add_row(child, counts, is_subtask=True)
+            if done:
+                self.list.append(GroupHeader(_("Completed")))
+                for i in done:
                     n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
             empty = (_("All done for today"), _("Nothing is due. Add a task above or enjoy the day."),
                      "object-select-symbolic")
