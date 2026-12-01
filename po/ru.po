@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rosk\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 19:40+0200\n"
+"POT-Creation-Date: 2026-12-01 19:42+0200\n"
 "PO-Revision-Date: 2026-11-20 17:00+0200\n"
 "Last-Translator: Rosk developers\n"
 "Language-Team: Russian\n"
@@ -171,13 +171,13 @@ msgstr "Суббота"
 msgid "Sunday"
 msgstr "Воскресенье"
 
-#: rosk/core/dates.py:79 rosk/ui/window.py:456
+#: rosk/core/dates.py:79 rosk/ui/window.py:495
 msgid "Yesterday"
 msgstr "Вчера"
 
 #: rosk/core/dates.py:81 rosk/core/dates.py:94 rosk/ui/editor.py:318
-#: rosk/ui/window.py:20 rosk/ui/window.py:122 rosk/ui/window.py:209
-#: rosk/ui/window.py:332 rosk/ui/window.py:410 rosk/ui/window.py:454
+#: rosk/ui/window.py:20 rosk/ui/window.py:122 rosk/ui/window.py:212
+#: rosk/ui/window.py:364 rosk/ui/window.py:447 rosk/ui/window.py:493
 #: extension/extension.js:240
 msgid "Today"
 msgstr "Сегодня"
@@ -186,18 +186,18 @@ msgstr "Сегодня"
 msgid "Tomorrow"
 msgstr "Завтра"
 
-#: rosk/service/dbus.py:83 rosk/service/dbus.py:202 rosk/store/repo.py:362
-#: rosk/ui/editor.py:279 rosk/ui/widgets.py:161 rosk/ui/window.py:571
-#: rosk/ui/window.py:719
+#: rosk/service/dbus.py:83 rosk/service/dbus.py:202 rosk/store/repo.py:375
+#: rosk/ui/editor.py:279 rosk/ui/widgets.py:161 rosk/ui/window.py:610
+#: rosk/ui/window.py:758
 msgid "Untitled"
 msgstr "Без названия"
 
-#: rosk/service/dbus.py:99 rosk/ui/quick.py:119 rosk/ui/window.py:612
+#: rosk/service/dbus.py:99 rosk/ui/quick.py:119 rosk/ui/window.py:651
 msgid "New: {}"
 msgstr "Новый: {}"
 
 #: rosk/service/dbus.py:101 rosk/service/dbus.py:195 rosk/ui/editor.py:101
-#: rosk/ui/quick.py:31 rosk/ui/quick.py:121 rosk/ui/window.py:614
+#: rosk/ui/quick.py:31 rosk/ui/quick.py:121 rosk/ui/window.py:653
 #: extension/extension.js:83
 msgid "Note"
 msgstr "Заметка"
@@ -209,15 +209,15 @@ msgstr[0] "Добавить пункт"
 msgstr[1] "Добавить пункт"
 msgstr[2] "Добавить пункт"
 
-#: rosk/service/dbus.py:106 rosk/ui/quick.py:125 rosk/ui/window.py:616
+#: rosk/service/dbus.py:106 rosk/ui/quick.py:125 rosk/ui/window.py:655
 msgid "{} subtask"
 msgid_plural "{} subtasks"
 msgstr[0] "{} подзадача"
 msgstr[1] "{} подзадачи"
 msgstr[2] "{} подзадач"
 
-#: rosk/service/dbus.py:193 rosk/ui/window.py:24 rosk/ui/window.py:422
-#: rosk/ui/window.py:690
+#: rosk/service/dbus.py:193 rosk/ui/window.py:24 rosk/ui/window.py:459
+#: rosk/ui/window.py:729
 msgid "Completed"
 msgstr "Выполнено"
 
@@ -233,7 +233,7 @@ msgstr "Открыть Rosk"
 msgid "Sync Now"
 msgstr "Синхронизировать"
 
-#: rosk/service/tray.py:115 rosk/ui/window.py:106 rosk/ui/window.py:903
+#: rosk/service/tray.py:115 rosk/ui/window.py:106 rosk/ui/window.py:942
 msgid "Quit"
 msgstr "Выйти"
 
@@ -327,7 +327,7 @@ msgstr "Превратить в заметку"
 msgid "Convert to Task"
 msgstr "Превратить в задачу"
 
-#: rosk/ui/editor.py:177 rosk/ui/window.py:830 rosk/ui/window.py:852
+#: rosk/ui/editor.py:177 rosk/ui/window.py:869 rosk/ui/window.py:891
 msgid "Delete"
 msgstr "Удалить"
 
@@ -371,7 +371,7 @@ msgstr "Выполнено {}"
 msgid "Add subtask"
 msgstr "Добавить подзадачу"
 
-#: rosk/ui/editor.py:307 rosk/ui/window.py:414
+#: rosk/ui/editor.py:307 rosk/ui/window.py:451
 msgid "No date"
 msgstr "Без срока"
 
@@ -399,7 +399,7 @@ msgstr "Текст заметки…"
 msgid "Checklist"
 msgstr "Список с флажками"
 
-#: rosk/ui/editor.py:386 rosk/ui/window.py:181
+#: rosk/ui/editor.py:386 rosk/ui/window.py:184
 msgid "Pinned"
 msgstr "Закреплена"
 
@@ -411,7 +411,7 @@ msgstr "В архиве"
 msgid "Color"
 msgstr "Цвет"
 
-#: rosk/ui/editor.py:417 rosk/ui/window.py:268
+#: rosk/ui/editor.py:417 rosk/ui/window.py:271
 msgid "Labels"
 msgstr "Метки"
 
@@ -442,7 +442,7 @@ msgstr[0] "Удалён {} пункт"
 msgstr[1] "Удалено {} пункта"
 msgstr[2] "Удалено {} пунктов"
 
-#: rosk/ui/editor.py:567 rosk/ui/window.py:690 rosk/ui/window.py:720
+#: rosk/ui/editor.py:567 rosk/ui/window.py:729 rosk/ui/window.py:759
 msgid "Undo"
 msgstr "Отменить"
 
@@ -466,7 +466,7 @@ msgstr "Светлая"
 msgid "Dark"
 msgstr "Тёмная"
 
-#: rosk/ui/prefs.py:20 rosk/ui/window.py:103 rosk/ui/window.py:902
+#: rosk/ui/prefs.py:20 rosk/ui/window.py:103 rosk/ui/window.py:941
 msgid "Preferences"
 msgstr "Настройки"
 
@@ -648,7 +648,7 @@ msgstr "Заметка (Alt+N)"
 msgid "Enter to save · Shift+Enter to add more · Esc to close"
 msgstr "Enter — сохранить · Shift+Enter — добавить ещё · Esc — закрыть"
 
-#: rosk/ui/quick.py:126 rosk/ui/window.py:619
+#: rosk/ui/quick.py:126 rosk/ui/window.py:658
 msgid "Click to keep as text"
 msgstr "Нажмите, чтобы оставить текстом"
 
@@ -691,7 +691,7 @@ msgstr "Все задачи"
 msgid "Notes"
 msgstr "Заметки"
 
-#: rosk/ui/window.py:98 rosk/ui/window.py:260 rosk/ui/window.py:817
+#: rosk/ui/window.py:98 rosk/ui/window.py:263 rosk/ui/window.py:856
 msgid "New List"
 msgstr "Новый список"
 
@@ -699,7 +699,7 @@ msgstr "Новый список"
 msgid "Clean Completed…"
 msgstr "Очистить выполненные…"
 
-#: rosk/ui/window.py:104 rosk/ui/window.py:893
+#: rosk/ui/window.py:104 rosk/ui/window.py:932
 msgid "Keyboard Shortcuts"
 msgstr "Комбинации клавиш"
 
@@ -707,225 +707,239 @@ msgstr "Комбинации клавиш"
 msgid "Main Menu"
 msgstr "Главное меню"
 
-#: rosk/ui/window.py:125 rosk/ui/window.py:343 rosk/ui/window.py:899
+#: rosk/ui/window.py:128 rosk/ui/window.py:375 rosk/ui/window.py:938
 msgid "Search"
 msgstr "Поиск"
 
-#: rosk/ui/window.py:127
+#: rosk/ui/window.py:130
 msgid "Sync"
 msgstr "Синхронизация"
 
-#: rosk/ui/window.py:134
+#: rosk/ui/window.py:137
 msgid "Search tasks and notes"
 msgstr "Поиск задач и заметок"
 
-#: rosk/ui/window.py:184
+#: rosk/ui/window.py:187
 msgid "Others"
 msgstr "Остальные"
 
-#: rosk/ui/window.py:260
+#: rosk/ui/window.py:263
 msgid "Lists"
 msgstr "Списки"
 
-#: rosk/ui/window.py:273 rosk/ui/window.py:327
+#: rosk/ui/window.py:276 rosk/ui/window.py:359
 msgid "Archive"
 msgstr "Архив"
 
-#: rosk/ui/window.py:286
+#: rosk/ui/window.py:289
 msgid "Rename…"
 msgstr "Переименовать…"
 
-#: rosk/ui/window.py:288
+#: rosk/ui/window.py:291
 msgid "Set as Default"
 msgstr "Сделать основным"
 
-#: rosk/ui/window.py:289
+#: rosk/ui/window.py:292
 msgid "Delete Completed"
 msgstr "Удалить выполненные"
 
-#: rosk/ui/window.py:290
+#: rosk/ui/window.py:293
 msgid "Delete…"
 msgstr "Удалить…"
 
-#: rosk/ui/window.py:303
+#: rosk/ui/window.py:306
 msgid "Default list changed"
 msgstr "Основной список изменён"
 
-#: rosk/ui/window.py:347
+#: rosk/ui/window.py:332
+msgid "How many days ahead to show"
+msgstr "На сколько дней вперёд показывать"
+
+#: rosk/ui/window.py:341
+msgid "Upcoming {} day"
+msgid_plural "Upcoming {} days"
+msgstr[0] "Предстоящий {} день"
+msgstr[1] "Предстоящие {} дня"
+msgstr[2] "Предстоящие {} дней"
+
+#: rosk/ui/window.py:384
 msgid "Take a note…  #label"
 msgstr "Заметка…  #метка"
 
-#: rosk/ui/window.py:348
+#: rosk/ui/window.py:385
 msgid "Add a task…  tomorrow  #list  : - subtask"
 msgstr "Задача…  завтра  #список  : - подзадача"
 
-#: rosk/ui/window.py:405
+#: rosk/ui/window.py:442
 msgid "Overdue"
 msgstr "Просрочено"
 
-#: rosk/ui/window.py:425
+#: rosk/ui/window.py:462
 msgid "All done for today"
 msgstr "На сегодня всё"
 
-#: rosk/ui/window.py:425
+#: rosk/ui/window.py:462
 msgid "Nothing is due. Add a task above or enjoy the day."
 msgstr "Сроков нет. Добавьте задачу выше или отдохните."
 
-#: rosk/ui/window.py:436
+#: rosk/ui/window.py:473
 msgid "Nothing planned"
 msgstr "Ничего не запланировано"
 
-#: rosk/ui/window.py:436
-msgid "Tasks due in the next 7 days appear here."
-msgstr "Здесь будут задачи со сроком на ближайшие 7 дней."
+#: rosk/ui/window.py:473
+msgid "Tasks due in the next {} day appear here."
+msgid_plural "Tasks due in the next {} days appear here."
+msgstr[0] "Здесь будут задачи со сроком на ближайший {} день."
+msgstr[1] "Здесь будут задачи со сроком на ближайшие {} дня."
+msgstr[2] "Здесь будут задачи со сроком на ближайшие {} дней."
 
-#: rosk/ui/window.py:446
+#: rosk/ui/window.py:485
 msgid "No tasks"
 msgstr "Нет задач"
 
-#: rosk/ui/window.py:446
+#: rosk/ui/window.py:485
 msgid "Add your first task above."
 msgstr "Добавьте первую задачу выше."
 
-#: rosk/ui/window.py:452
+#: rosk/ui/window.py:491
 msgid "Earlier"
 msgstr "Раньше"
 
-#: rosk/ui/window.py:463
+#: rosk/ui/window.py:502
 msgid "Nothing completed yet"
 msgstr "Пока ничего не выполнено"
 
-#: rosk/ui/window.py:463
+#: rosk/ui/window.py:502
 msgid "Crossed-out tasks appear here."
 msgstr "Здесь будут вычеркнутые задачи."
 
-#: rosk/ui/window.py:474
+#: rosk/ui/window.py:513
 msgid "Hide completed ({})"
 msgstr "Скрыть выполненные ({})"
 
-#: rosk/ui/window.py:475
+#: rosk/ui/window.py:514
 msgid "Show completed ({})"
 msgstr "Показать выполненные ({})"
 
-#: rosk/ui/window.py:482
+#: rosk/ui/window.py:521
 msgid "No tasks in this list"
 msgstr "В этом списке нет задач"
 
-#: rosk/ui/window.py:482
+#: rosk/ui/window.py:521
 msgid "Add one above."
 msgstr "Добавьте выше."
 
-#: rosk/ui/window.py:515
+#: rosk/ui/window.py:554
 msgid "Archive is empty"
 msgstr "Архив пуст"
 
-#: rosk/ui/window.py:517
+#: rosk/ui/window.py:556
 msgid "No notes"
 msgstr "Нет заметок"
 
-#: rosk/ui/window.py:518
+#: rosk/ui/window.py:557
 msgid "Notes you add here sync with Google Keep."
 msgstr "Заметки отсюда синхронизируются с Google Keep."
 
-#: rosk/ui/window.py:578
+#: rosk/ui/window.py:617
 msgid "Nothing found"
 msgstr "Ничего не найдено"
 
-#: rosk/ui/window.py:653
+#: rosk/ui/window.py:692
 msgid "Note added"
 msgstr "Заметка добавлена"
 
-#: rosk/ui/window.py:719
+#: rosk/ui/window.py:758
 msgid "Deleted “{}”"
 msgstr "Удалено «{}»"
 
-#: rosk/ui/window.py:789
+#: rosk/ui/window.py:828
 msgid "Moved to “{}”"
 msgstr "Перенесено в «{}»"
 
-#: rosk/ui/window.py:799 rosk/ui/window.py:829 rosk/ui/window.py:851
+#: rosk/ui/window.py:838 rosk/ui/window.py:868 rosk/ui/window.py:890
 msgid "Cancel"
 msgstr "Отмена"
 
-#: rosk/ui/window.py:817
+#: rosk/ui/window.py:856
 msgid "Create"
 msgstr "Создать"
 
-#: rosk/ui/window.py:821
+#: rosk/ui/window.py:860
 msgid "Rename"
 msgstr "Переименовать"
 
-#: rosk/ui/window.py:826
+#: rosk/ui/window.py:865
 msgid "All tasks in this list will be deleted from Google Tasks too."
 msgstr "Все задачи этого списка будут удалены и из Google Tasks."
 
-#: rosk/ui/window.py:827
+#: rosk/ui/window.py:866
 msgid "Notes keep their content, only the label is removed."
 msgstr "Заметки сохранятся, удалится только метка."
 
-#: rosk/ui/window.py:828
+#: rosk/ui/window.py:867
 msgid "Delete “{}”?"
 msgstr "Удалить «{}»?"
 
-#: rosk/ui/window.py:846
+#: rosk/ui/window.py:885
 msgid "No completed tasks"
 msgstr "Выполненных задач нет"
 
-#: rosk/ui/window.py:849
+#: rosk/ui/window.py:888
 msgid "Delete {} completed task?"
 msgid_plural "Delete {} completed tasks?"
 msgstr[0] "Удалить {} выполненную задачу?"
 msgstr[1] "Удалить {} выполненные задачи?"
 msgstr[2] "Удалить {} выполненных задач?"
 
-#: rosk/ui/window.py:850
+#: rosk/ui/window.py:889
 msgid "Completed tasks in all lists will be deleted from Google Tasks too."
 msgstr "Выполненные задачи во всех списках будут удалены и из Google Tasks."
 
-#: rosk/ui/window.py:869
+#: rosk/ui/window.py:908
 msgid "Syncing…"
 msgstr "Синхронизация…"
 
-#: rosk/ui/window.py:875
+#: rosk/ui/window.py:914
 msgid "Synced"
 msgstr "Синхронизировано"
 
-#: rosk/ui/window.py:877
+#: rosk/ui/window.py:916
 msgid "{} change waiting to be sent"
 msgid_plural "{} changes waiting to be sent"
 msgstr[0] "{} изменение ждёт отправки"
 msgstr[1] "{} изменения ждут отправки"
 msgstr[2] "{} изменений ждут отправки"
 
-#: rosk/ui/window.py:898
+#: rosk/ui/window.py:937
 msgid "Add a task"
 msgstr "Добавить задачу"
 
-#: rosk/ui/window.py:898
+#: rosk/ui/window.py:937
 msgid "Add a note"
 msgstr "Добавить заметку"
 
-#: rosk/ui/window.py:899
+#: rosk/ui/window.py:938
 msgid "Smart views"
 msgstr "Умные списки"
 
-#: rosk/ui/window.py:900
+#: rosk/ui/window.py:939
 msgid "Mark selected task as done"
 msgstr "Отметить выбранную задачу"
 
-#: rosk/ui/window.py:901
+#: rosk/ui/window.py:940
 msgid "Delete selected item"
 msgstr "Удалить выбранное"
 
-#: rosk/ui/window.py:901
+#: rosk/ui/window.py:940
 msgid "Open selected item"
 msgstr "Открыть выбранное"
 
-#: rosk/ui/window.py:902
+#: rosk/ui/window.py:941
 msgid "Sync now"
 msgstr "Синхронизировать"
 
-#: rosk/ui/window.py:903
+#: rosk/ui/window.py:942
 msgid "Close window"
 msgstr "Закрыть окно"
 

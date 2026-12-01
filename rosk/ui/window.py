@@ -120,7 +120,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.content_tb = Adw.ToolbarView()
         header = Adw.HeaderBar()
         self.title_widget = Adw.WindowTitle(title=_("Today"))
-        header.set_title_widget(self.title_widget)
+        title_box = Gtk.Box()
+        title_box.append(self.title_widget)
+        title_box.append(self._build_upcoming_title())
+        header.set_title_widget(title_box)
         self.search_button = Gtk.ToggleButton(icon_name="system-search-symbolic",
                                               tooltip_text=_("Search"))
         header.pack_start(self.search_button)
@@ -319,6 +322,35 @@ class MainWindow(Adw.ApplicationWindow):
         self._do_refresh()
 
     # ---------- refresh ----------
+    def _build_upcoming_title(self):
+        """'Upcoming [7] days' with an editable number, shown instead of the plain title."""
+        box = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER, visible=False)
+        self.upcoming_prefix = Gtk.Label(css_classes=["title"])
+        self.upcoming_suffix = Gtk.Label(css_classes=["title"])
+        self.upcoming_spin = Gtk.SpinButton.new_with_range(1, 365, 1)
+        self.upcoming_spin.set_valign(Gtk.Align.CENTER)
+        self.upcoming_spin.set_tooltip_text(_("How many days ahead to show"))
+        self.upcoming_spin.connect("value-changed", self._on_upcoming_days)
+        for w in (self.upcoming_prefix, self.upcoming_spin, self.upcoming_suffix):
+            box.append(w)
+        self.upcoming_title = box
+        return box
+
+    def _sync_upcoming_title(self, days):
+        # "Upcoming {} days" is split around the number, so translations keep their word order
+        prefix, _sep, suffix = ngettext("Upcoming {} day", "Upcoming {} days", days).partition("{}")
+        self.upcoming_prefix.set_label(prefix.strip())
+        self.upcoming_prefix.set_visible(bool(prefix.strip()))
+        self.upcoming_suffix.set_label(suffix.strip())
+        self.upcoming_suffix.set_visible(bool(suffix.strip()))
+        if self.upcoming_spin.get_value_as_int() != days:
+            self.upcoming_spin.set_value(days)
+
+    def _on_upcoming_days(self, spin):
+        days = spin.get_value_as_int()
+        self._sync_upcoming_title(days)
+        self.repo.set_upcoming_days(days)
+
     def _view_title(self):
         for v, title, _i in SMART:
             if v == self.view:
@@ -341,6 +373,11 @@ class MainWindow(Adw.ApplicationWindow):
         title = self._view_title()
         searching = self.search_bar.get_search_mode() and self.search_entry.get_text().strip()
         self.title_widget.set_title(_("Search") if searching else title)
+        show_days = self.view == UPCOMING and not searching
+        self.upcoming_title.set_visible(show_days)
+        self.title_widget.set_visible(not show_days)
+        if show_days:
+            self._sync_upcoming_title(self.repo.upcoming_days())
         self.content_page.set_title(title)
         self.add_clamp.set_visible(not searching and self.view != COMPLETED)
         self.add_entry.set_placeholder_text(
@@ -433,7 +470,9 @@ class MainWindow(Adw.ApplicationWindow):
                     self.list.append(GroupHeader(heading))
                     current = heading
                 n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
-            empty = (_("Nothing planned"), _("Tasks due in the next 7 days appear here."),
+            empty = (_("Nothing planned"), ngettext("Tasks due in the next {} day appear here.",
+                                                   "Tasks due in the next {} days appear here.",
+                                                   self.repo.upcoming_days()).format(self.repo.upcoming_days()),
                      "x-office-calendar-symbolic")
         elif self.view == ALL:
             for col in self.repo.tasklists():
