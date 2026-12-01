@@ -22,6 +22,7 @@ def _local_day(ts):
         return None
 
 
+UPCOMING_DAYS = 7
 TASK_MOVE_FIELDS = {"collection_id", "parent_id", "position"}
 
 
@@ -111,9 +112,11 @@ class Repo:
         return [r for r in rows if r["due_date"] == today.isoformat() or _local_day(r["completed_at"]) == today]
 
     def upcoming_tasks(self, today=None):
-        today = (today or date.today()).isoformat()
-        return self.store.items("kind='task' AND status='open' AND due_date IS NOT NULL AND due_date>?",
-                                (today,), order="due_date, position, created_at DESC")
+        """Open tasks due in the next UPCOMING_DAYS days."""
+        today = today or date.today()
+        return self.store.items("kind='task' AND status='open' AND due_date>? AND due_date<=?",
+                                (today.isoformat(), (today + timedelta(days=UPCOMING_DAYS)).isoformat()),
+                                order="due_date, position, created_at DESC")
 
     def completed_tasks(self, limit=300):
         return self.store.items("kind='task' AND status='done' AND hidden=0",
@@ -136,8 +139,9 @@ class Repo:
                 "AND due_date IS NOT NULL AND due_date<=?", (today,)).fetchone()[0]
         overdue = q("SELECT count(*) FROM item WHERE kind='task' AND status='open' AND deleted=0 "
                     "AND due_date IS NOT NULL AND due_date<?", (today,)).fetchone()[0]
+        week_end = (date.fromisoformat(today) + timedelta(days=UPCOMING_DAYS)).isoformat()
         upcoming = q("SELECT count(*) FROM item WHERE kind='task' AND status='open' AND deleted=0 "
-                     "AND due_date>?", (today,)).fetchone()[0]
+                     "AND due_date>? AND due_date<=?", (today, week_end)).fetchone()[0]
         per_list = {r[0]: r[1] for r in q(
             "SELECT collection_id, count(*) FROM item WHERE kind='task' AND status='open' "
             "AND deleted=0 AND parent_id IS NULL GROUP BY collection_id")}

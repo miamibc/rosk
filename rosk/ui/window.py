@@ -96,6 +96,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         section = Gio.Menu()
         section.append(_("New List"), "win.new-list")
+        section.append(_("Clean Completed…"), "win.clean-completed")
         section.append(_("Sync Now"), "app.sync")
         menu.append_section(None, section)
         section = Gio.Menu()
@@ -228,6 +229,7 @@ class MainWindow(Adw.ApplicationWindow):
                                                accels[0] if param else accels)
 
         add("new-list", lambda *_: self.prompt_new_list())
+        add("clean-completed", lambda *_: self.prompt_clean_completed())
         add("focus-add", lambda *_: self.focus_add(), ["<Control>n"])
         add("new-note", lambda *_: self.focus_add(note=True), ["<Control><Shift>n"])
         add("search", lambda *_: self.search_button.set_active(True), ["<Control>f"])
@@ -425,15 +427,13 @@ class MainWindow(Adw.ApplicationWindow):
         elif self.view == UPCOMING:
             items = self.repo.upcoming_tasks(today)
             current = None
-            week_end = today + timedelta(days=7)
             for i in items:
-                d = dates.parse_iso(i["due_date"])
-                heading = dates.day_heading(d, today) if d <= week_end else _("Later")
+                heading = dates.day_heading(dates.parse_iso(i["due_date"]), today)
                 if heading != current:
                     self.list.append(GroupHeader(heading))
                     current = heading
                 n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
-            empty = (_("Nothing planned"), _("Tasks with a future due date appear here."),
+            empty = (_("Nothing planned"), _("Tasks due in the next 7 days appear here."),
                      "x-office-calendar-symbolic")
         elif self.view == ALL:
             for col in self.repo.tasklists():
@@ -836,6 +836,26 @@ class MainWindow(Adw.ApplicationWindow):
                 if self.view.endswith(cid):
                     self.view = TODAY
                 self.repo.delete_collection(cid)
+                self.sync.request()
+        dialog.connect("response", done)
+        dialog.present(self)
+
+    def prompt_clean_completed(self):
+        n = len(self.repo.store.items("kind='task' AND status='done'"))
+        if not n:
+            self.toast(_("No completed tasks"))
+            return
+        dialog = Adw.AlertDialog(
+            heading=ngettext("Delete {} completed task?", "Delete {} completed tasks?", n).format(n),
+            body=_("Completed tasks in all lists will be deleted from Google Tasks too."))
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("delete", _("Delete"))
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+
+        def done(_d, response):
+            if response == "delete":
+                self.repo.clear_completed()
                 self.sync.request()
         dialog.connect("response", done)
         dialog.present(self)
