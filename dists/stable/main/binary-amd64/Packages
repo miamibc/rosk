@@ -21,3 +21,26 @@ Description: quick tasks and notes for GNOME, synced with Google Tasks and Keep
  subtasks, checklists and note cards. Tasks sync with Google Tasks through GNOME Online
  Accounts, notes with Google Keep. Everything works offline and is sent later.
 
+Package: rosk
+Architecture: all
+Version: 0.3.0
+Priority: optional
+Section: utils
+Maintainer: Sergei Miami <miami@blackcrystal.net>
+Installed-Size: 3032
+Depends: python3 (>= 3.12), python3-gi, gir1.2-glib-2.0, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.6),
+ gir1.2-goa-1.0, gir1.2-secret-1, python3-pycryptodome, python3-requests, python3-urllib3
+Recommends: gnome-shell (>= 48), gnome-online-accounts, gir1.2-webkit-6.0
+Filename: pool/main/r/rosk/rosk_0.3.0_all.deb
+Size: 433408
+MD5sum: dae1601ed90b102c98087b2c797caf3a
+SHA1: 7b4d976b2ffdadf3f30d5d3283b155ce9826d4b5
+SHA256: 8eee6991110a18d25e20af4eb1c71203a11410c012aeefc91a31a34d03c1f18a
+SHA512: a90ece9b4258057b33984fddcc6610b396960756a200f0470f9c3b4e20ecdfcc77c4c4bd75366ada8f4e02ca9365484a481f81b2ad473c33f05a0f9c318ac8c7
+Homepage: https://github.com/miamibc/rosk
+Description: quick tasks and notes for GNOME, synced with Google Tasks and Keep
+ Rosk keeps tasks and notes at hand in GNOME: a panel menu with today's tasks, quick
+ capture with dates, lists and labels typed inline, and a main window with lists,
+ subtasks, checklists and note cards. Tasks sync with Google Tasks through GNOME Online
+ Accounts, notes with Google Keep. Everything works offline and is sent later.
+

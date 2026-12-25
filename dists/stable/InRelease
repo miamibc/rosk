@@ -4,35 +4,35 @@ Hash: SHA512
 Architectures: amd64 arm64
 Codename: stable
 Components: main
-Date: Sat, 21 Nov 2026 18:32:50 +0000
+Date: Fri, 25 Dec 2026 01:48:53 +0000
 Description: Rosk: tasks and notes for GNOME
 Label: Rosk
 Origin: Rosk
 Suite: stable
 MD5Sum:
- 43589a216d192112eb2e91e1b2483421             1226 main/binary-amd64/Packages
- 1e1bc50f1c50186ce4c7001c8c545a14              768 main/binary-amd64/Packages.gz
- 43589a216d192112eb2e91e1b2483421             1226 main/binary-arm64/Packages
- 1e1bc50f1c50186ce4c7001c8c545a14              768 main/binary-arm64/Packages.gz
+ d1670bb2efaf906360dc05134cb6b771             2452 main/binary-amd64/Packages
+ 8929962e230eb94047dc05d788b94671              978 main/binary-amd64/Packages.gz
+ d1670bb2efaf906360dc05134cb6b771             2452 main/binary-arm64/Packages
+ 8929962e230eb94047dc05d788b94671              978 main/binary-arm64/Packages.gz
 SHA1:
- 3daeed5a3243e40a2de1f097d9ff582e7326bcfa             1226 main/binary-amd64/Packages
- 7b08761f13f81e996020f7acfdab34bad157a599              768 main/binary-amd64/Packages.gz
- 3daeed5a3243e40a2de1f097d9ff582e7326bcfa             1226 main/binary-arm64/Packages
- 7b08761f13f81e996020f7acfdab34bad157a599              768 main/binary-arm64/Packages.gz
+ 8d6ec91d55a5cdccd9894160fe1ceec2d4b54e7f             2452 main/binary-amd64/Packages
+ 39f13a82665d7bb984c9ca5daf677b45fa234a2a              978 main/binary-amd64/Packages.gz
+ 8d6ec91d55a5cdccd9894160fe1ceec2d4b54e7f             2452 main/binary-arm64/Packages
+ 39f13a82665d7bb984c9ca5daf677b45fa234a2a              978 main/binary-arm64/Packages.gz
 SHA256:
- fa71e3bec7fd7e75501b29a1bc9c460d2496dc98b278877b3a4395a05757d4d2             1226 main/binary-amd64/Packages
- 397f9e0472de7f12f1ed822d9bc6aee2edafbfb64f5ec9c546787fe6a18d56af              768 main/binary-amd64/Packages.gz
- fa71e3bec7fd7e75501b29a1bc9c460d2496dc98b278877b3a4395a05757d4d2             1226 main/binary-arm64/Packages
- 397f9e0472de7f12f1ed822d9bc6aee2edafbfb64f5ec9c546787fe6a18d56af              768 main/binary-arm64/Packages.gz
+ 7d6ef1576eb36228f323b633d98c90bcef18a7eab0175de25db40a325bf54b4f             2452 main/binary-amd64/Packages
+ 21bea10b90f91bf8bac1820146ca7fec997f661ae514de0fbdf0f6ce288f1a18              978 main/binary-amd64/Packages.gz
+ 7d6ef1576eb36228f323b633d98c90bcef18a7eab0175de25db40a325bf54b4f             2452 main/binary-arm64/Packages
+ 21bea10b90f91bf8bac1820146ca7fec997f661ae514de0fbdf0f6ce288f1a18              978 main/binary-arm64/Packages.gz
 SHA512:
- dae35b58655ed19b253b8be0f9870b8b11990e9722566f5c32ec98000535c2662d0aaba2ddbc28c6a3a7d6cbeb1780f428a1539c17ed75942ce2ddf1953e6435             1226 main/binary-amd64/Packages
- 894d1db4112d088942fe9b6710034229cbe47e4b9bebc0a3f9edad7b565204b84ec5d7fb2ad2bcffc23d1dd1d688c3df99d66b0f68aa36221b6210a3ab236bf8              768 main/binary-amd64/Packages.gz
- dae35b58655ed19b253b8be0f9870b8b11990e9722566f5c32ec98000535c2662d0aaba2ddbc28c6a3a7d6cbeb1780f428a1539c17ed75942ce2ddf1953e6435             1226 main/binary-arm64/Packages
- 894d1db4112d088942fe9b6710034229cbe47e4b9bebc0a3f9edad7b565204b84ec5d7fb2ad2bcffc23d1dd1d688c3df99d66b0f68aa36221b6210a3ab236bf8              768 main/binary-arm64/Packages.gz
+ 6c361f9348e57253b4ae1b5c6fabe987b6340f2649b6205e0cff64b6aca761ae51693cc00f9002d04ba61a470a789c2944827421f338288f48e3668caa1c8aa2             2452 main/binary-amd64/Packages
+ 9660d441c2c84d9a309bcf6c0c7b4713f03f05c315847d34c3674e881c1b9d4ce689e1b3d432773c3e3aeeed56682a236f1f661bdcb4837c634f20e09f84c4aa              978 main/binary-amd64/Packages.gz
+ 6c361f9348e57253b4ae1b5c6fabe987b6340f2649b6205e0cff64b6aca761ae51693cc00f9002d04ba61a470a789c2944827421f338288f48e3668caa1c8aa2             2452 main/binary-arm64/Packages
+ 9660d441c2c84d9a309bcf6c0c7b4713f03f05c315847d34c3674e881c1b9d4ce689e1b3d432773c3e3aeeed56682a236f1f661bdcb4837c634f20e09f84c4aa              978 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQcos8AVV5gWw0NGMCUcvImIMIL0wUCawHj0gAKCRCUcvImIMIL
-0xIeAQD570MbfSNYVXRSkyH3I6ewI41TQRkatTZ5gShySsSrhQEAycjxjIgqyBWY
-MyhikdeMzrc5DNNa7WOWDuDniqr74AQ=
-=mrL+
+iHUEARYKAB0WIQQcos8AVV5gWw0NGMCUcvImIMIL0wUCay3LhQAKCRCUcvImIMIL
+0xsuAP49A9YnmKVGEeKULamml3BcySQBgztdjbpdSEW1sojcPAEAnOKpYq7IuVMf
+VgU/OGUWkhbZRdWM5qZo+AK1rc+2dww=
+=zeNo
 -----END PGP SIGNATURE-----
