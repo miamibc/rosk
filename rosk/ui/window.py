@@ -677,9 +677,11 @@ class MainWindow(Adw.ApplicationWindow):
             label_id = self.view.split(":", 1)[1] if self.view.startswith("label:") else None
             if label_id:
                 labels.append(label_id)
+            checklist = [{"text": s, "checked": False} for s in r.subtasks] if r.subtasks else None
+            if not r.title and not checklist:
+                return  # only a "#label" so far
             if r.list_name:
                 labels.append(self.repo.ensure_collection("label", r.list_name))
-            checklist = [{"text": s, "checked": False} for s in r.subtasks] if r.subtasks else None
             self.repo.create_note(title=r.title, checklist=checklist, labels=labels)
         else:
             r = quickparse.parse(text, ignore=self.ignore_spans)
@@ -723,11 +725,11 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_toggled(self, row, done):
         iid = row.item_id
-        self.repo.set_done(iid, done)
+        changed = self.repo.set_done(iid, done)
         self.sync.request()
         if done:
             toast = Adw.Toast(title=_("Completed"), button_label=_("Undo"), timeout=5)
-            toast.connect("button-clicked", lambda *_: (self.repo.set_done(iid, False), self.sync.request()))
+            toast.connect("button-clicked", lambda *_: (self.repo.reopen(changed), self.sync.request()))
             self.toasts.add_toast(toast)
 
     def _on_list_key(self, _c, keyval, _code, state):
@@ -755,7 +757,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.pending_deletes.add(iid)
         self._do_refresh()
         undone = {"v": False}
-        toast = Adw.Toast(title=_("Deleted “{}”").format(item["title"] or _("Untitled")),
+        toast = Adw.Toast(title=_("Deleted “{}”").format(item["title"] or _("Untitled")), use_markup=False,
                           button_label=_("Undo"), timeout=5)
 
         def undo(*_a):
@@ -880,7 +882,7 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def prompt_clean_completed(self):
-        n = len(self.repo.store.items("kind='task' AND status='done'"))
+        n = len(self.repo.clearable())
         if not n:
             self.toast(_("No completed tasks"))
             return

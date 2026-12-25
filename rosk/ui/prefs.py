@@ -136,7 +136,8 @@ class Preferences(Adw.PreferencesDialog):
 
         email = self.meta.get_meta("keep_email")
         if email:
-            status = Adw.ActionRow(title=_("Connected"), subtitle=email, icon_name="emblem-ok-symbolic")
+            status = Adw.ActionRow(title=_("Connected"), subtitle=email, icon_name="emblem-ok-symbolic",
+                                   use_markup=False)
             if self.app.sync.keep_message:
                 status.set_title(_("Problem"))
                 status.set_subtitle(self.app.sync.keep_message)
@@ -198,14 +199,14 @@ class Preferences(Adw.PreferencesDialog):
     def _keep_signed_in(self, _win, ok, email, value):
         if not ok:
             if value:
-                self.add_toast(Adw.Toast(title=_("Keep login failed: {}").format(value)))
+                self.add_toast(Adw.Toast(title=_("Keep login failed: {}").format(value), use_markup=False))
             return
         from ..auth import secrets
 
         try:
             secrets.store_keep_token(email, value)
         except Exception as e:
-            self.add_toast(Adw.Toast(title=_("Keep login failed: {}").format(e)))
+            self.add_toast(Adw.Toast(title=_("Keep login failed: {}").format(e), use_markup=False))
             return
         self._set("keep_email", email)
         self.app.sync.now()
@@ -235,7 +236,7 @@ class Preferences(Adw.PreferencesDialog):
             if error:
                 row.set_sensitive(True)
                 row.set_title(_("Connect Keep"))
-                self.add_toast(Adw.Toast(title=_("Keep login failed: {}").format(error)))
+                self.add_toast(Adw.Toast(title=_("Keep login failed: {}").format(error), use_markup=False))
             else:
                 self._set("keep_email", email)
                 self.app.sync.now()

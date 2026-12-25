@@ -348,7 +348,12 @@ class RoskIndicator extends PanelMenu.Button {
         if (!text)
             return;
         this._entry.set_text('');
-        await this._call('QuickAdd', text);
+        if (await this._call('QuickAdd', text) === null) {
+            // not saved: give the text back instead of losing it
+            if (!this._entry.get_text())
+                this._entry.set_text(text);
+            return;
+        }
         if (keepOpen)
             this._refreshDue();
         else

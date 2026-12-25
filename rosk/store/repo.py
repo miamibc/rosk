@@ -15,25 +15,32 @@ UPCOMING_DAYS = 7  # default length of the Upcoming view
 TASK_MOVE_FIELDS = {"collection_id", "parent_id", "position"}
 
 
-def _pos_int(p):
-    try:
-        return int(p)
-    except (TypeError, ValueError):
+_UNIT = 10 ** 20  # one step of a Google position, a 20-digit number; local ones have 20 more digits
+
+
+def _pos_value(p):
+    digits = (p or "").removeprefix("-")
+    if not digits.isdecimal():
         return None
+    value = int(digits.ljust(40, "0")[:40])
+    return value - 10 ** 40 if p.startswith("-") else value
 
 
 def position_between(before, after):
-    """Local estimate of a Google position string between two neighbours."""
-    lo = _pos_int(before)
-    hi = _pos_int(after)
+    """Local estimate of a Google position string between two neighbours. Google numbers tasks
+    0, 1, 2…, so the room between them (and above zero) is made with extra digits: strings are
+    compared as text, and "-…" sorts before "0…"."""
+    lo = _pos_value(before)
+    hi = _pos_value(after)
     if lo is None and hi is None:
-        return "00000000000000000000"
+        return "0" * 20
     if lo is None:
-        lo = (hi or 0) - 2
-    if hi is None:
-        hi = lo + 2 ** 20
-    mid = max(0, (lo + hi) // 2)
-    return f"{mid:020d}"
+        value = hi - _UNIT
+    elif hi is None:
+        value = lo + _UNIT
+    else:
+        value = (lo + hi) // 2
+    return f"{value:040d}" if value >= 0 else f"-{value + 10 ** 40:040d}"
 
 
 class Repo:
@@ -304,6 +311,8 @@ class Repo:
         self.notify()
 
     def set_done(self, iid, done=True):
+        """Completing a task completes its subtasks. Returns the ids of everything changed."""
+        ids = [iid]
         with self.store.tx():
             ts = now_iso() if done else None
             status = "done" if done else "open"
@@ -314,7 +323,15 @@ class Repo:
                     if child["status"] != "done":
                         self.store.update_item(child["id"], status="done", completed_at=ts)
                         self.store.enqueue("item", child["id"], "update")
+                        ids.append(child["id"])
         self.notify()
+        return ids
+
+    def reopen(self, ids):
+        """Undo of set_done()."""
+        for iid in ids:
+            if self.store.item(iid):
+                self.set_done(iid, False)
 
     def delete(self, iid):
         with self.store.tx():
@@ -329,15 +346,21 @@ class Repo:
         else:
             self.store.update_item(iid, deleted=1)
 
+    def clearable(self, collection_id=None):
+        """Completed tasks (all lists or one), except those that still have open subtasks:
+        deleting a task deletes its subtasks too."""
+        where = ("kind='task' AND status='done' AND id NOT IN (SELECT parent_id FROM item "
+                 "WHERE parent_id IS NOT NULL AND status='open' AND deleted=0)")
+        args = ()
+        if collection_id:
+            where += " AND collection_id=?"
+            args = (collection_id,)
+        return self.store.items(where, args)
+
     def clear_completed(self, collection_id=None):
         """Deletes completed tasks (all lists or one)."""
         with self.store.tx():
-            where = "kind='task' AND status='done'"
-            args = ()
-            if collection_id:
-                where += " AND collection_id=?"
-                args = (collection_id,)
-            for row in self.store.items(where, args):
+            for row in self.clearable(collection_id):
                 if self.store.item(row["id"]) and not self.store.item(row["id"])["deleted"]:
                     self._delete(row["id"])
         self.notify()
@@ -358,7 +381,12 @@ class Repo:
         if item["kind"] == "task":
             subs = self.store.children(iid)
             checklist = [{"text": s["title"], "checked": s["status"] == "done"} for s in subs] or None
-            new = self.create_note(title=item["title"], body=item["body"], checklist=checklist,
+            body = item["body"]
+            if checklist and body:  # a Keep checklist has no text: the details become items
+                checklist = [{"text": line.strip(), "checked": False}
+                             for line in body.splitlines() if line.strip()] + checklist
+                body = ""
+            new = self.create_note(title=item["title"], body=body, checklist=checklist,
                                    notify=False)
         else:
             new = self.create_task(item["title"] or _("Untitled"), body=item["body"], notify=False)

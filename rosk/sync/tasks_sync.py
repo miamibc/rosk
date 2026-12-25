@@ -127,6 +127,9 @@ class TasksSync:
         if r.get("deleted"):
             if local is None:
                 return
+            known_in = json.loads(local["base_json"] or "{}").get("collection_id")
+            if known_in and known_in != collection_id:
+                return  # it was moved: this is only its trace in the old list
             ops = self.store.pending_ops("item", local["id"])
             if not ops or ops == ["delete"] or local["deleted"]:
                 self.store.purge_item(local["id"])
@@ -216,6 +219,7 @@ class TasksSync:
                                              base_json=json.dumps({"title": r["title"]}))
                 self.store.dequeue(op["seq"])
                 self.store.set_meta(f"tasks_cursor:{col['id']}", None)
+                self._resend_title(col)
         elif kind == "update":
             if not col["remote_id"]:
                 return False
@@ -223,6 +227,7 @@ class TasksSync:
             with self.store.tx():
                 self.store.update_collection(col["id"], base_json=json.dumps({"title": col["title"]}))
                 self.store.dequeue(op["seq"])
+                self._resend_title(col)
         elif kind == "delete":
             if col["remote_id"]:
                 try:
@@ -233,6 +238,11 @@ class TasksSync:
             with self.store.tx():
                 self.store.purge_collection(col["id"])
         return True
+
+    def _resend_title(self, col):
+        current = self.store.collection(col["id"])
+        if current and not current["deleted"] and current["title"] != col["title"]:
+            self.store.enqueue("collection", col["id"], "update")  # renamed while being sent
 
     def _push_item(self, op, item):
         kind = op["op"]
@@ -318,9 +328,15 @@ class TasksSync:
             fields = {"remote_id": r["id"], "base_json": json.dumps(rf), **self._extra(r)}
             self.store.update_item(item["id"], touch=False, **fields)
             self.store.dequeue(op["seq"])
-            if current and current["updated_at"] != item["updated_at"]:
+            if current and any(current[f] != item[f] for f in (*TASK_SYNC_FIELDS, "position")):
                 # edited while the request was in flight: send again
                 self.store.enqueue("item", item["id"], "move" if moved else "update")
+                if op["op"] == "create" and any(current[f] != item[f] for f in
+                                                ("collection_id", "parent_id", "position")):
+                    self.store.enqueue("item", item["id"], "move")
+        if current is None and op["op"] == "create":
+            # deleted here while it was being created there
+            self.client.delete_task(self._list_remote(collection_id), r["id"])
 
     # ---------- full cycle ----------
     def sync(self, lists=True):

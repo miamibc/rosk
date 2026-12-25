@@ -74,7 +74,8 @@ class KeepSync:
         keep = gkeepapi.Keep()
         guard_http(keep)
         state = None
-        if self.state_path.exists():
+        owner = self.store.get_meta("keep_state_email", self.email)
+        if self.state_path.exists() and owner == self.email:
             try:
                 state = json.loads(self.state_path.read_text())
             except ValueError:
@@ -89,6 +90,9 @@ class KeepSync:
         tmp = self.state_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.keep.dump()))
         tmp.replace(self.state_path)
+        if self.store.get_meta("keep_state_email") != self.email:
+            with self.store.tx():
+                self.store.set_meta("keep_state_email", self.email)
 
     # ---------- mapping ----------
     def _label_map(self):
@@ -206,6 +210,7 @@ class KeepSync:
             col = self.store.collection(op["ref_id"])
             if col is None or col["kind"] != "label":
                 continue
+            op = {**op, "title": col["title"]}
             if op["op"] == "create" and not col["remote_id"]:
                 existing = self.keep.findLabel(col["title"])
                 label = existing or self.keep.createLabel(col["title"])
@@ -279,7 +284,7 @@ class KeepSync:
             for lid, ln in wanted_nodes.items():
                 if lid not in current:
                     node.labels.add(ln)
-            handled.append(("item", op, item["id"], node.id))
+            handled.append(("item", {**op, "sent": item}, item["id"], node.id))
         return handled
 
     SORT_STEP = 1 << 20  # the gap Keep's own clients leave between notes
@@ -313,6 +318,9 @@ class KeepSync:
                     if remote:
                         self.store.update_collection(ref, remote_id=remote)
                     self.store.dequeue(op["seq"])
+                    current = self.store.collection(ref)
+                    if current and not current["deleted"] and current["title"] != op["title"]:
+                        self.store.enqueue("collection", ref, "update")  # renamed while being sent
                 elif kind == "collection-delete":
                     self.store.purge_collection(ref)
                 elif kind == "item-delete":
@@ -321,12 +329,21 @@ class KeepSync:
                     if labels is None:
                         labels = self._label_map()
                     node = self.keep.get(remote)
+                    current = self.store.item(ref)
+                    if current is None:  # deleted here while it was being created there
+                        if node is not None:
+                            node.trash()  # sent with the next sync, kept in the state until then
+                        continue
                     fields = {"remote_id": remote}
                     if node is not None:
                         fields["base_json"] = json.dumps(self._remote_fields(node, labels))
                         fields["remote_updated"] = self._updated(node)
                     self.store.update_item(ref, touch=False, **fields)
                     self.store.dequeue(op["seq"])
+                    if not current["deleted"] and any(current[f] != op["sent"][f]
+                                                          for f in NOTE_SYNC_FIELDS):
+                        # edited while it was being sent: send again
+                        self.store.enqueue("item", ref, "update")
 
     # ---------- full cycle ----------
     def sync(self):

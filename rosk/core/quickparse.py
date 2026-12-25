@@ -9,6 +9,7 @@ Returns a ParseResult with the cleaned title, the recognized parts and their
 character spans, so a UI can highlight them as chips.
 """
 
+import calendar
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -45,10 +46,12 @@ _B = r"(?<![\w#])"  # word start
 _E = r"(?![\w])"   # word end
 
 _month_names = "|".join(sorted(
-    [r"янв\w*", r"фев\w*", r"мар\w*", r"апр\w*", r"ма[яй]", r"июн\w*", r"июл\w*", r"авг\w*",
-     r"сен\w*", r"окт\w*", r"ноя\w*", r"дек\w*",
-     r"jan\w*", r"feb\w*", r"mar\w*", r"apr\w*", r"may", r"jun\w*", r"jul\w*", r"aug\w*",
-     r"sep\w*", r"oct\w*", r"nov\w*", r"dec\w*"], key=len, reverse=True))
+    # whole forms only: "декларация 3" and "separate 3 files" are not dates
+    [r"янв(?:ар[яь])?", r"фев(?:р|рал[яь])?", r"мар(?:та?)?", r"апр(?:ел[яь])?", r"ма[яй]",
+     r"июн[яь]?", r"июл[яь]?", r"авг(?:уста?)?", r"сен(?:т|тябр[яь])?", r"окт(?:ябр[яь])?",
+     r"ноя(?:б|бр[яь])?", r"дек(?:абр[яь])?",
+     r"jan(?:uary)?", r"feb(?:ruary)?", r"mar(?:ch)?", r"apr(?:il)?", r"may", r"june?", r"july?",
+     r"aug(?:ust)?", r"sept?", r"september", r"oct(?:ober)?", r"nov(?:ember)?", r"dec(?:ember)?"], key=len, reverse=True))
 _weekday_names = "|".join(sorted(_WEEKDAYS, key=len, reverse=True))
 _relative_names = "|".join(sorted(_RELATIVE, key=len, reverse=True))
 
@@ -126,8 +129,7 @@ def _date_from_match(kind, m, today):
             month = today.month - 1 + n
             year = today.year + month // 12
             month = month % 12 + 1
-            day = min(today.day, 28)
-            return date(year, month, day)
+            return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
         return today + timedelta(days=n)
     if kind == "wd":
         wd = _WEEKDAYS[m.group(1).lower()]
@@ -205,7 +207,10 @@ def parse(text, today=None, ignore=(), default_kind=TASK):
             for dm in rx.finditer(text):
                 if dm.start() in ignore or not free(dm.start(), dm.end()):
                     continue
-                value = _date_from_match(kind, dm, today)
+                try:
+                    value = _date_from_match(kind, dm, today)
+                except (OverflowError, ValueError):  # "in 99999999 weeks"
+                    value = None
                 if value:
                     found.append((dm.start(), dm.end(), value))
         if found:

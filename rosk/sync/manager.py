@@ -243,11 +243,12 @@ class SyncManager(GObject.Object):
         self.emit("status-changed")
 
     def _run(self, parts=frozenset({KEEP, TASKS, LISTS})):
-        store = Store(config.db_path())
+        store = None
         state, message = IDLE, ""
         changed = True
         self._trouble = {}  # service -> the exception that stopped it
         try:
+            store = Store(config.db_path())
             media = config.data_dir() / "media"
             before = fingerprint(store, media)
             if TASKS in parts:
@@ -263,7 +264,8 @@ class SyncManager(GObject.Object):
             for p in parts:
                 self._trouble.setdefault(SERVICE[p], e)
         finally:
-            store.close()
+            if store is not None:
+                store.close()
         GLib.idle_add(self._finished, state, message, changed, parts, self._trouble)
 
     def _sync_tasks(self, store, lists=True):
