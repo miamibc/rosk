@@ -10,6 +10,8 @@ import logging
 import urllib.request
 
 from ..store.db import NOTE_SYNC_FIELDS
+from .backoff import as_http_error
+from .http import HttpError, is_rate_limit, parse_retry_after
 from .merge import three_way
 
 log = logging.getLogger(__name__)
@@ -27,6 +29,35 @@ def _load_gkeepapi():
         raise KeepUnavailable("gkeepapi is not installed") from e
 
 
+HTTP_TIMEOUT = 60  # seconds without an answer
+
+
+def _guarded(adapter_class):
+    """An HTTP adapter that never waits forever and reports 429 and server errors as HttpError.
+    Without it gkeepapi has no timeouts and repeats a request without end while it gets 429."""
+    class Guarded(adapter_class):
+        def send(self, request, stream=False, timeout=None, **kw):
+            resp = super().send(request, stream=stream, timeout=timeout or HTTP_TIMEOUT, **kw)
+            if resp.status_code == 429 or resp.status_code >= 500:
+                retry_after = parse_retry_after(resp.headers.get("Retry-After"))
+                resp.close()
+                raise HttpError(resp.status_code, resp.reason or "", retry_after=retry_after)
+            return resp
+    Guarded.guarded = True
+    return Guarded
+
+
+def guard_http(keep):
+    """Puts the guard on every connection gkeepapi makes, the token requests included."""
+    import gpsoauth
+    from requests.adapters import HTTPAdapter
+
+    if not getattr(gpsoauth.AuthHTTPAdapter, "guarded", False):
+        gpsoauth.AuthHTTPAdapter = _guarded(gpsoauth.AuthHTTPAdapter)
+    for api in (keep._keep_api, keep._reminders_api, keep._media_api):
+        api._session.mount("https://", _guarded(HTTPAdapter)())
+
+
 class KeepSync:
     def __init__(self, store, email, master_token, state_path):
         self.store = store
@@ -34,14 +65,17 @@ class KeepSync:
         self.master_token = master_token
         self.state_path = state_path
         self.keep = None
+        self.reusable = False  # after a failure: the tree has no half-sent local changes
         self.media_failed = set()  # blobs Google would not serve: not retried until restart
 
     # ---------- session ----------
     def _login(self):
         gkeepapi = _load_gkeepapi()
         keep = gkeepapi.Keep()
+        guard_http(keep)
         state = None
-        if self.state_path.exists():
+        owner = self.store.get_meta("keep_state_email", self.email)
+        if self.state_path.exists() and owner == self.email:
             try:
                 state = json.loads(self.state_path.read_text())
             except ValueError:
@@ -56,6 +90,9 @@ class KeepSync:
         tmp = self.state_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.keep.dump()))
         tmp.replace(self.state_path)
+        if self.store.get_meta("keep_state_email") != self.email:
+            with self.store.tx():
+                self.store.set_meta("keep_state_email", self.email)
 
     # ---------- mapping ----------
     def _label_map(self):
@@ -173,6 +210,7 @@ class KeepSync:
             col = self.store.collection(op["ref_id"])
             if col is None or col["kind"] != "label":
                 continue
+            op = {**op, "title": col["title"]}
             if op["op"] == "create" and not col["remote_id"]:
                 existing = self.keep.findLabel(col["title"])
                 label = existing or self.keep.createLabel(col["title"])
@@ -246,7 +284,7 @@ class KeepSync:
             for lid, ln in wanted_nodes.items():
                 if lid not in current:
                     node.labels.add(ln)
-            handled.append(("item", op, item["id"], node.id))
+            handled.append(("item", {**op, "sent": item}, item["id"], node.id))
         return handled
 
     SORT_STEP = 1 << 20  # the gap Keep's own clients leave between notes
@@ -280,6 +318,9 @@ class KeepSync:
                     if remote:
                         self.store.update_collection(ref, remote_id=remote)
                     self.store.dequeue(op["seq"])
+                    current = self.store.collection(ref)
+                    if current and not current["deleted"] and current["title"] != op["title"]:
+                        self.store.enqueue("collection", ref, "update")  # renamed while being sent
                 elif kind == "collection-delete":
                     self.store.purge_collection(ref)
                 elif kind == "item-delete":
@@ -288,23 +329,35 @@ class KeepSync:
                     if labels is None:
                         labels = self._label_map()
                     node = self.keep.get(remote)
+                    current = self.store.item(ref)
+                    if current is None:  # deleted here while it was being created there
+                        if node is not None:
+                            node.trash()  # sent with the next sync, kept in the state until then
+                        continue
                     fields = {"remote_id": remote}
                     if node is not None:
                         fields["base_json"] = json.dumps(self._remote_fields(node, labels))
                         fields["remote_updated"] = self._updated(node)
                     self.store.update_item(ref, touch=False, **fields)
                     self.store.dequeue(op["seq"])
+                    if not current["deleted"] and any(current[f] != op["sent"][f]
+                                                          for f in NOTE_SYNC_FIELDS):
+                        # edited while it was being sent: send again
+                        self.store.enqueue("item", ref, "update")
 
     # ---------- full cycle ----------
     def sync(self):
         if self.keep is None:
             self._login()
+        self.reusable = True
         self.keep.sync()
         self._pull()
+        self.reusable = False  # from here a failure leaves changes in the tree: start afresh
         handled = self._push()
         if handled:
             self.keep.sync()
             self._commit(handled)
+        self.reusable = True
         self._save_state()
         self._fetch_media()
         return len(handled)
@@ -345,6 +398,11 @@ class KeepSync:
                     data = resp.read()
             except Exception as e:
                 log.warning("cannot download %s: %s", blob_id, e)
+                http = as_http_error(e)
+                if http is not None and is_rate_limit(http.status, http.body):
+                    raise http from e  # stop everything, not only the downloads
+                if http is not None and (http.status == 0 or http.status >= 500):
+                    break  # the connection or the server, not this image: the next sync goes on
                 self.media_failed.add(blob_id)
                 continue
             tmp = media_dir / (name + ".part")

@@ -302,6 +302,9 @@ class Store:
         if self.on_enqueue is not None:
             self.on_enqueue()
         ops = self.pending_ops(target, ref_id)
+        # a new edit may fix what Google rejected before: try again
+        self.conn.execute("UPDATE outbox SET attempts=0, last_error=NULL WHERE target=? AND ref_id=?"
+                          " AND last_error IS NOT NULL", (target, ref_id))
         if op == "update" and ("create" in ops or "update" in ops):
             return
         if op == "move" and ("create" in ops or "move" in ops):

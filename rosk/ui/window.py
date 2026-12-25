@@ -96,6 +96,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         section = Gio.Menu()
         section.append(_("New List"), "win.new-list")
+        section.append(_("Clean Completed…"), "win.clean-completed")
         section.append(_("Sync Now"), "app.sync")
         menu.append_section(None, section)
         section = Gio.Menu()
@@ -119,7 +120,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.content_tb = Adw.ToolbarView()
         header = Adw.HeaderBar()
         self.title_widget = Adw.WindowTitle(title=_("Today"))
-        header.set_title_widget(self.title_widget)
+        title_box = Gtk.Box()
+        title_box.append(self.title_widget)
+        title_box.append(self._build_upcoming_title())
+        header.set_title_widget(title_box)
         self.search_button = Gtk.ToggleButton(icon_name="system-search-symbolic",
                                               tooltip_text=_("Search"))
         header.pack_start(self.search_button)
@@ -228,6 +232,7 @@ class MainWindow(Adw.ApplicationWindow):
                                                accels[0] if param else accels)
 
         add("new-list", lambda *_: self.prompt_new_list())
+        add("clean-completed", lambda *_: self.prompt_clean_completed())
         add("focus-add", lambda *_: self.focus_add(), ["<Control>n"])
         add("new-note", lambda *_: self.focus_add(note=True), ["<Control><Shift>n"])
         add("search", lambda *_: self.search_button.set_active(True), ["<Control>f"])
@@ -317,6 +322,35 @@ class MainWindow(Adw.ApplicationWindow):
         self._do_refresh()
 
     # ---------- refresh ----------
+    def _build_upcoming_title(self):
+        """'Upcoming [7] days' with an editable number, shown instead of the plain title."""
+        box = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER, visible=False)
+        self.upcoming_prefix = Gtk.Label(css_classes=["title"])
+        self.upcoming_suffix = Gtk.Label(css_classes=["title"])
+        self.upcoming_spin = Gtk.SpinButton.new_with_range(1, 365, 1)
+        self.upcoming_spin.set_valign(Gtk.Align.CENTER)
+        self.upcoming_spin.set_tooltip_text(_("How many days ahead to show"))
+        self.upcoming_spin.connect("value-changed", self._on_upcoming_days)
+        for w in (self.upcoming_prefix, self.upcoming_spin, self.upcoming_suffix):
+            box.append(w)
+        self.upcoming_title = box
+        return box
+
+    def _sync_upcoming_title(self, days):
+        # "Upcoming {} days" is split around the number, so translations keep their word order
+        prefix, _sep, suffix = ngettext("Upcoming {} day", "Upcoming {} days", days).partition("{}")
+        self.upcoming_prefix.set_label(prefix.strip())
+        self.upcoming_prefix.set_visible(bool(prefix.strip()))
+        self.upcoming_suffix.set_label(suffix.strip())
+        self.upcoming_suffix.set_visible(bool(suffix.strip()))
+        if self.upcoming_spin.get_value_as_int() != days:
+            self.upcoming_spin.set_value(days)
+
+    def _on_upcoming_days(self, spin):
+        days = spin.get_value_as_int()
+        self._sync_upcoming_title(days)
+        self.repo.set_upcoming_days(days)
+
     def _view_title(self):
         for v, title, _i in SMART:
             if v == self.view:
@@ -339,6 +373,11 @@ class MainWindow(Adw.ApplicationWindow):
         title = self._view_title()
         searching = self.search_bar.get_search_mode() and self.search_entry.get_text().strip()
         self.title_widget.set_title(_("Search") if searching else title)
+        show_days = self.view == UPCOMING and not searching
+        self.upcoming_title.set_visible(show_days)
+        self.title_widget.set_visible(not show_days)
+        if show_days:
+            self._sync_upcoming_title(self.repo.upcoming_days())
         self.content_page.set_title(title)
         self.add_clamp.set_visible(not searching and self.view != COMPLETED)
         self.add_entry.set_placeholder_text(
@@ -369,7 +408,7 @@ class MainWindow(Adw.ApplicationWindow):
         return {c["id"]: c["title"] for c in self.repo.tasklists()}
 
     def _add_row(self, item, counts, list_title=None, is_subtask=False):
-        if item["id"] in self.pending_deletes:
+        if item["id"] in self.pending_deletes or item["parent_id"] in self.pending_deletes:
             return None
         row = TaskRow(item, list_title=list_title, subtasks=counts.get(item["id"], (0, 0)),
                       is_subtask=is_subtask)
@@ -397,29 +436,43 @@ class MainWindow(Adw.ApplicationWindow):
             items = self.repo.today_tasks(today)
             overdue = [i for i in items if i["due_date"] < today.isoformat()]
             due_today = [i for i in items if i["due_date"] == today.isoformat()]
+            undated = self.repo.undated_tasks()
+            done = self.repo.done_today(today)
             if overdue:
                 self.list.append(GroupHeader(_("Overdue"), "overdue"))
                 for i in overdue:
                     n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
             if due_today:
-                if overdue:
+                if overdue or undated or done:
                     self.list.append(GroupHeader(_("Today"), "today"))
                 for i in due_today:
+                    n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
+            if undated:
+                self.list.append(GroupHeader(_("No date")))
+                for i in undated:
+                    n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
+                    # dated subtasks are already listed above or belong to Upcoming
+                    for child in self.repo.children(i["id"]):
+                        if child["status"] != "done" and not child["due_date"]:
+                            self._add_row(child, counts, is_subtask=True)
+            if done:
+                self.list.append(GroupHeader(_("Completed")))
+                for i in done:
                     n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
             empty = (_("All done for today"), _("Nothing is due. Add a task above or enjoy the day."),
                      "object-select-symbolic")
         elif self.view == UPCOMING:
             items = self.repo.upcoming_tasks(today)
             current = None
-            week_end = today + timedelta(days=7)
             for i in items:
-                d = dates.parse_iso(i["due_date"])
-                heading = dates.day_heading(d, today) if d <= week_end else _("Later")
+                heading = dates.day_heading(dates.parse_iso(i["due_date"]), today)
                 if heading != current:
                     self.list.append(GroupHeader(heading))
                     current = heading
                 n += bool(self._add_row(i, counts, titles.get(i["collection_id"])))
-            empty = (_("Nothing planned"), _("Tasks with a future due date appear here."),
+            empty = (_("Nothing planned"), ngettext("Tasks due in the next {} day appear here.",
+                                                   "Tasks due in the next {} days appear here.",
+                                                   self.repo.upcoming_days()).format(self.repo.upcoming_days()),
                      "x-office-calendar-symbolic")
         elif self.view == ALL:
             for col in self.repo.tasklists():
@@ -433,7 +486,7 @@ class MainWindow(Adw.ApplicationWindow):
         elif self.view == COMPLETED:
             current = None
             for i in self.repo.completed_tasks():
-                day = dates.parse_iso((i["completed_at"] or "")[:10] or None)
+                day = dates.local_day(i["completed_at"])
                 if day is None:
                     heading = _("Earlier")
                 elif day == today:
@@ -453,7 +506,7 @@ class MainWindow(Adw.ApplicationWindow):
             tops = [t for t in self.repo.tasks_in(cid) if not t["parent_id"]]
             for t in tops:
                 with_children(t)
-            done = [t for t in self.repo.tasks_in(cid, done=True) if not t["parent_id"] and not t["hidden"]]
+            done = [t for t in self.repo.tasks_in(cid, done=True) if not t["parent_id"]]
             if done:
                 header = Gtk.ListBoxRow(selectable=False)
                 header.toggle_completed = True
@@ -624,9 +677,11 @@ class MainWindow(Adw.ApplicationWindow):
             label_id = self.view.split(":", 1)[1] if self.view.startswith("label:") else None
             if label_id:
                 labels.append(label_id)
+            checklist = [{"text": s, "checked": False} for s in r.subtasks] if r.subtasks else None
+            if not r.title and not checklist:
+                return  # only a "#label" so far
             if r.list_name:
                 labels.append(self.repo.ensure_collection("label", r.list_name))
-            checklist = [{"text": s, "checked": False} for s in r.subtasks] if r.subtasks else None
             self.repo.create_note(title=r.title, checklist=checklist, labels=labels)
         else:
             r = quickparse.parse(text, ignore=self.ignore_spans)
@@ -670,11 +725,11 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_toggled(self, row, done):
         iid = row.item_id
-        self.repo.set_done(iid, done)
+        changed = self.repo.set_done(iid, done)
         self.sync.request()
         if done:
             toast = Adw.Toast(title=_("Completed"), button_label=_("Undo"), timeout=5)
-            toast.connect("button-clicked", lambda *_: (self.repo.set_done(iid, False), self.sync.request()))
+            toast.connect("button-clicked", lambda *_: (self.repo.reopen(changed), self.sync.request()))
             self.toasts.add_toast(toast)
 
     def _on_list_key(self, _c, keyval, _code, state):
@@ -702,7 +757,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.pending_deletes.add(iid)
         self._do_refresh()
         undone = {"v": False}
-        toast = Adw.Toast(title=_("Deleted “{}”").format(item["title"] or _("Untitled")),
+        toast = Adw.Toast(title=_("Deleted “{}”").format(item["title"] or _("Untitled")), use_markup=False,
                           button_label=_("Undo"), timeout=5)
 
         def undo(*_a):
@@ -822,6 +877,26 @@ class MainWindow(Adw.ApplicationWindow):
                 if self.view.endswith(cid):
                     self.view = TODAY
                 self.repo.delete_collection(cid)
+                self.sync.request()
+        dialog.connect("response", done)
+        dialog.present(self)
+
+    def prompt_clean_completed(self):
+        n = len(self.repo.clearable())
+        if not n:
+            self.toast(_("No completed tasks"))
+            return
+        dialog = Adw.AlertDialog(
+            heading=ngettext("Delete {} completed task?", "Delete {} completed tasks?", n).format(n),
+            body=_("Completed tasks in all lists will be deleted from Google Tasks too."))
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("delete", _("Delete"))
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+
+        def done(_d, response):
+            if response == "delete":
+                self.repo.clear_completed()
                 self.sync.request()
         dialog.connect("response", done)
         dialog.present(self)

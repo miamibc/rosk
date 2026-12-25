@@ -5,34 +5,42 @@ for synchronization in the same transaction.
 """
 
 import json
-from datetime import date
+from datetime import date, timedelta
 
-from ..core import quickparse
+from ..core import dates, quickparse
 from ..i18n import _
 from .db import Store, now_iso
 
+UPCOMING_DAYS = 7  # default length of the Upcoming view
 TASK_MOVE_FIELDS = {"collection_id", "parent_id", "position"}
 
 
-def _pos_int(p):
-    try:
-        return int(p)
-    except (TypeError, ValueError):
+_UNIT = 10 ** 20  # one step of a Google position, a 20-digit number; local ones have 20 more digits
+
+
+def _pos_value(p):
+    digits = (p or "").removeprefix("-")
+    if not digits.isdecimal():
         return None
+    value = int(digits.ljust(40, "0")[:40])
+    return value - 10 ** 40 if p.startswith("-") else value
 
 
 def position_between(before, after):
-    """Local estimate of a Google position string between two neighbours."""
-    lo = _pos_int(before)
-    hi = _pos_int(after)
+    """Local estimate of a Google position string between two neighbours. Google numbers tasks
+    0, 1, 2…, so the room between them (and above zero) is made with extra digits: strings are
+    compared as text, and "-…" sorts before "0…"."""
+    lo = _pos_value(before)
+    hi = _pos_value(after)
     if lo is None and hi is None:
-        return "00000000000000000000"
+        return "0" * 20
     if lo is None:
-        lo = (hi or 0) - 2
-    if hi is None:
-        hi = lo + 2 ** 20
-    mid = max(0, (lo + hi) // 2)
-    return f"{mid:020d}"
+        value = hi - _UNIT
+    elif hi is None:
+        value = lo + _UNIT
+    else:
+        value = (lo + hi) // 2
+    return f"{value:040d}" if value >= 0 else f"-{value + 10 ** 40:040d}"
 
 
 class Repo:
@@ -84,13 +92,30 @@ class Repo:
         return self.store.items("kind='task' AND status='open' AND due_date IS NOT NULL AND due_date<=?",
                                 (today,), order="due_date, position, created_at DESC")
 
+    def undated_tasks(self):
+        """Open top-level tasks without a due date."""
+        return self.store.items("kind='task' AND status='open' AND due_date IS NULL AND parent_id IS NULL",
+                                order="position, created_at DESC")
+
+    def done_today(self, today=None):
+        """Tasks completed today (local time) or done tasks due today."""
+        today = today or date.today()
+        # completed_at is UTC: take a two-day window, then compare local dates
+        since = (today - timedelta(days=1)).isoformat()
+        rows = self.store.items("kind='task' AND status='done' "
+                                "AND (completed_at>=? OR due_date=?)", (since, today.isoformat()),
+                                order="completed_at DESC")
+        return [r for r in rows if r["due_date"] == today.isoformat() or dates.local_day(r["completed_at"]) == today]
+
     def upcoming_tasks(self, today=None):
-        today = (today or date.today()).isoformat()
-        return self.store.items("kind='task' AND status='open' AND due_date IS NOT NULL AND due_date>?",
-                                (today,), order="due_date, position, created_at DESC")
+        """Open tasks due in the next upcoming_days() days."""
+        today = today or date.today()
+        return self.store.items("kind='task' AND status='open' AND due_date>? AND due_date<=?",
+                                (today.isoformat(), (today + timedelta(days=self.upcoming_days())).isoformat()),
+                                order="due_date, position, created_at DESC")
 
     def completed_tasks(self, limit=300):
-        return self.store.items("kind='task' AND status='done' AND hidden=0",
+        return self.store.items("kind='task' AND status='done'",
                                 order=f"completed_at DESC LIMIT {int(limit)}")
 
     def notes(self, label_id=None, archived=False):
@@ -110,8 +135,9 @@ class Repo:
                 "AND due_date IS NOT NULL AND due_date<=?", (today,)).fetchone()[0]
         overdue = q("SELECT count(*) FROM item WHERE kind='task' AND status='open' AND deleted=0 "
                     "AND due_date IS NOT NULL AND due_date<?", (today,)).fetchone()[0]
+        week_end = (date.fromisoformat(today) + timedelta(days=self.upcoming_days())).isoformat()
         upcoming = q("SELECT count(*) FROM item WHERE kind='task' AND status='open' AND deleted=0 "
-                     "AND due_date>?", (today,)).fetchone()[0]
+                     "AND due_date>? AND due_date<=?", (today, week_end)).fetchone()[0]
         per_list = {r[0]: r[1] for r in q(
             "SELECT collection_id, count(*) FROM item WHERE kind='task' AND status='open' "
             "AND deleted=0 AND parent_id IS NULL GROUP BY collection_id")}
@@ -219,6 +245,19 @@ class Repo:
             self.notify()
         return iid
 
+    def upcoming_days(self):
+        try:
+            return max(1, int(self.store.get_meta("upcoming_days", UPCOMING_DAYS)))
+        except ValueError:
+            return UPCOMING_DAYS
+
+    def set_upcoming_days(self, days):
+        days = max(1, int(days))
+        if days != self.upcoming_days():
+            with self.store.tx():
+                self.store.set_meta("upcoming_days", days)
+            self.notify()
+
     def quick_mode(self):
         """Last mode of the quick-capture box: 'task' or 'note' (shared by all entry points)."""
         mode = self.store.get_meta("quick_mode", quickparse.TASK)
@@ -272,6 +311,8 @@ class Repo:
         self.notify()
 
     def set_done(self, iid, done=True):
+        """Completing a task completes its subtasks. Returns the ids of everything changed."""
+        ids = [iid]
         with self.store.tx():
             ts = now_iso() if done else None
             status = "done" if done else "open"
@@ -282,7 +323,15 @@ class Repo:
                     if child["status"] != "done":
                         self.store.update_item(child["id"], status="done", completed_at=ts)
                         self.store.enqueue("item", child["id"], "update")
+                        ids.append(child["id"])
         self.notify()
+        return ids
+
+    def reopen(self, ids):
+        """Undo of set_done()."""
+        for iid in ids:
+            if self.store.item(iid):
+                self.set_done(iid, False)
 
     def delete(self, iid):
         with self.store.tx():
@@ -297,15 +346,21 @@ class Repo:
         else:
             self.store.update_item(iid, deleted=1)
 
+    def clearable(self, collection_id=None):
+        """Completed tasks (all lists or one), except those that still have open subtasks:
+        deleting a task deletes its subtasks too."""
+        where = ("kind='task' AND status='done' AND id NOT IN (SELECT parent_id FROM item "
+                 "WHERE parent_id IS NOT NULL AND status='open' AND deleted=0)")
+        args = ()
+        if collection_id:
+            where += " AND collection_id=?"
+            args = (collection_id,)
+        return self.store.items(where, args)
+
     def clear_completed(self, collection_id=None):
         """Deletes completed tasks (all lists or one)."""
         with self.store.tx():
-            where = "kind='task' AND status='done'"
-            args = ()
-            if collection_id:
-                where += " AND collection_id=?"
-                args = (collection_id,)
-            for row in self.store.items(where, args):
+            for row in self.clearable(collection_id):
                 if self.store.item(row["id"]) and not self.store.item(row["id"])["deleted"]:
                     self._delete(row["id"])
         self.notify()
@@ -326,7 +381,12 @@ class Repo:
         if item["kind"] == "task":
             subs = self.store.children(iid)
             checklist = [{"text": s["title"], "checked": s["status"] == "done"} for s in subs] or None
-            new = self.create_note(title=item["title"], body=item["body"], checklist=checklist,
+            body = item["body"]
+            if checklist and body:  # a Keep checklist has no text: the details become items
+                checklist = [{"text": line.strip(), "checked": False}
+                             for line in body.splitlines() if line.strip()] + checklist
+                body = ""
+            new = self.create_note(title=item["title"], body=body, checklist=checklist,
                                    notify=False)
         else:
             new = self.create_task(item["title"] or _("Untitled"), body=item["body"], notify=False)

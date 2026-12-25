@@ -238,7 +238,7 @@ class Editor(Gtk.Box):
             group.add(combo)
         else:
             parent = self.repo.item(item["parent_id"])
-            row = Adw.ActionRow(title=_("Subtask of"), subtitle=parent["title"] if parent else "",
+            row = Adw.ActionRow(title=_("Subtask of"), subtitle=parent["title"] if parent else "", use_markup=False,
                                 icon_name="go-up-symbolic", activatable=True)
             row.connect("activated", lambda *_: self.emit("open-item", item["parent_id"]))
             group.add(row)
@@ -256,7 +256,7 @@ class Editor(Gtk.Box):
         if links:
             lg = Adw.PreferencesGroup(title=_("Source"))
             for link in links:
-                row = Adw.ActionRow(title=link.get("description") or link.get("link"),
+                row = Adw.ActionRow(title=link.get("description") or link.get("link") or "", use_markup=False,
                                     subtitle=link.get("type", ""), activatable=True,
                                     icon_name=link_icon(link.get("type")))
                 row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
@@ -266,13 +266,20 @@ class Editor(Gtk.Box):
             box.append(lg)
 
         if item["completed_at"] and item["status"] == "done":
-            done = Gtk.Label(label=_("Completed {}").format(item["completed_at"][:10]), xalign=0)
+            done = Gtk.Label(label=_("Completed {}").format(dates.local_day(item["completed_at"]) or ""), xalign=0)
             done.add_css_class("dim-label")
             box.append(done)
         return box
 
     def _fill_subtasks(self, item):
         box = self.subtasks_box
+        # what is being typed into "Add subtask" survives a refresh after a sync
+        old = getattr(self, "_add_row", None)
+        typed, cursor, focused = "", 0, False
+        if old is not None and old.get_parent() is box:
+            focus = self.get_root().get_focus() if self.get_root() else None
+            typed, cursor = old.get_text(), old.get_position()
+            focused = focus is not None and focus.is_ancestor(old)
         while (child := box.get_first_child()) is not None:
             box.remove(child)
         for sub in self.repo.children(item["id"]):
@@ -288,8 +295,12 @@ class Editor(Gtk.Box):
             box.append(row)
         add = Adw.EntryRow(title=_("Add subtask"), show_apply_button=False)
         add.connect("entry-activated", self._add_subtask)
+        add.set_text(typed)
         box.append(add)
         self._add_row = add
+        if focused:
+            add.grab_focus()
+            add.set_position(cursor)
 
     def _add_subtask(self, row):
         text = row.get_text().strip()
@@ -297,9 +308,9 @@ class Editor(Gtk.Box):
             return
         # new subtasks go to the bottom, like typing a list
         subs = self.repo.children(self.item_id)
+        row.set_text("")
         self.repo.create_task(text, parent_id=self.item_id,
                               after_id=subs[-1]["id"] if subs else None)
-        row.set_text("")
         GLib.idle_add(lambda: (self._add_row.grab_focus(), False)[1])
 
     def _due_text(self, due):

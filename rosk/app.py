@@ -3,6 +3,7 @@
 import logging
 import os
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -81,7 +82,7 @@ class RoskApp(Adw.Application):
             self.sync.enabled = False
         self.sync.request(1)
         GLib.timeout_add_seconds(60, self._minute_tick)
-        GLib.idle_add(self._minute_tick)
+        GLib.idle_add(lambda: (self._minute_tick(), False)[1])  # once: the tick itself repeats
         GLib.idle_add(self._enable_extension_once)
 
     def _enable_extension_once(self):
@@ -218,6 +219,7 @@ class RoskApp(Adw.Application):
 
     # ---------- morning summary ----------
     def _minute_tick(self):
+        time.tzset()  # a resident process does not notice a new system time zone by itself
         store = self.repo.store
         today = date.today().isoformat()
         if store.get_meta("summary_enabled", "1") == "1" and store.get_meta("summary_last") != today:
@@ -227,10 +229,11 @@ class RoskApp(Adw.Application):
                 with store.tx():
                     store.set_meta("summary_last", today)
                 self._summary()
-        # the day changed: refresh deadline highlighting
-        if getattr(self, "_last_day", today) != today:
+        # the day or the time zone changed: refresh deadline highlighting and dates
+        day = (today, time.tzname, time.timezone)
+        if getattr(self, "_last_day", day) != day:
             self.repo.notify()
-        self._last_day = today
+        self._last_day = day
         return True
 
     def _summary(self):

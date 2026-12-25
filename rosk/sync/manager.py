@@ -10,6 +10,7 @@ from gi.repository import Gio, GLib, GObject
 from .. import config
 from ..i18n import _
 from ..store.db import Store
+from .backoff import Backoff, as_http_error
 from .http import HttpError
 
 log = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ POLL = {  # seconds between polls of each part
     TASKS: {ACTIVE: 5 * 60, PRESENT: 15 * 60, AWAY: 60 * 60},
     LISTS: {ACTIVE: 10 * 60, PRESENT: 30 * 60, AWAY: 2 * 60 * 60},
 }
+SERVICE = {KEEP: KEEP, TASKS: TASKS, LISTS: TASKS}  # the lists share the fate of the tasks
 DUE_SLACK = 5            # a part this close to its interval is polled now, not a minute later
 
 
@@ -75,7 +77,7 @@ class SyncManager(GObject.Object):
         self._periodic = None
         self._keep = None
         self._keep_key = None
-        self._backoff = 0
+        self._backoff = {KEEP: Backoff(), TASKS: Backoff()}
         self._quiet = False
         self._force = False
         self._again_quiet = False
@@ -109,7 +111,9 @@ class SyncManager(GObject.Object):
         self._timer = GLib.timeout_add(int(delay * 1000), self._start)
 
     def now(self):
-        """The Refresh button: everything, right away."""
+        """The Refresh button: everything, right away (but not what Google asked to wait with)."""
+        for b in self._backoff.values():
+            b.skip()
         self.request(0, force=True)
 
     def set_active(self, active):
@@ -153,8 +157,9 @@ class SyncManager(GObject.Object):
 
     def _heartbeat(self):
         """Once a minute and on focus/unlock. Coming back to the computer needs no rule of its
-        own: whatever is older than the new mode's interval is simply due."""
-        if self.due_parts():
+        own: whatever is older than the new mode's interval is simply due. Failed syncs are
+        retried from here as well, when their pause is over."""
+        if self._timer is None and self._allowed(self.due_parts()):
             self.request(0, quiet=True)
         return True
 
@@ -195,8 +200,9 @@ class SyncManager(GObject.Object):
 
     def _on_network(self, monitor, available):
         if available:
-            self._backoff = 0
-            self.request(3, force=True)
+            for b in self._backoff.values():
+                b.reconnected()
+            self.request(3, quiet=True)  # what is due or failed; this signal may come in bursts
 
     def _start(self):
         self._timer = None
@@ -219,13 +225,17 @@ class SyncManager(GObject.Object):
         self._thread.start()
         return False
 
+    def _allowed(self, parts):
+        """Without the parts whose service is left alone after a failure."""
+        return {p for p in parts if not self._backoff[SERVICE[p]].waiting()}
+
     def _choose_parts(self):
-        if self._force or self.state in (OFFLINE, ERROR):
-            return {KEEP, TASKS, LISTS}
+        if self._force:
+            return self._allowed({KEEP, TASKS, LISTS})
         parts = self.pending_parts() | self.due_parts()
         if LISTS in parts:
             parts.add(TASKS)  # the lists are read as part of a Tasks sync
-        return parts
+        return self._allowed(parts)
 
     def _set_state(self, state, message):
         self.state = state
@@ -233,10 +243,12 @@ class SyncManager(GObject.Object):
         self.emit("status-changed")
 
     def _run(self, parts=frozenset({KEEP, TASKS, LISTS})):
-        store = Store(config.db_path())
+        store = None
         state, message = IDLE, ""
         changed = True
+        self._trouble = {}  # service -> the exception that stopped it
         try:
+            store = Store(config.db_path())
             media = config.data_dir() / "media"
             before = fingerprint(store, media)
             if TASKS in parts:
@@ -249,9 +261,12 @@ class SyncManager(GObject.Object):
         except Exception as e:  # never let the worker die silently
             log.exception("sync failed")
             state, message = ERROR, str(e)
+            for p in parts:
+                self._trouble.setdefault(SERVICE[p], e)
         finally:
-            store.close()
-        GLib.idle_add(self._finished, state, message, changed, parts)
+            if store is not None:
+                store.close()
+        GLib.idle_add(self._finished, state, message, changed, parts, self._trouble)
 
     def _sync_tasks(self, store, lists=True):
         from ..auth import goa
@@ -275,10 +290,12 @@ class SyncManager(GObject.Object):
         try:
             TasksSync(store, client).sync(lists=lists)
         except HttpError as e:
+            self._trouble[TASKS] = e
             if e.status == 0:
                 return OFFLINE, _("No connection. Changes will be sent later.")
             return ERROR, str(e)
         except goa.GoaError as e:
+            self._trouble[TASKS] = e
             return ERROR, str(e)
         failed = store.failed_ops()
         if failed:
@@ -310,21 +327,41 @@ class SyncManager(GObject.Object):
             self._keep.sync()
             self.keep_message = ""
         except KeepUnavailable as e:
+            self._trouble[KEEP] = e
             self._keep = None
             self.keep_message = str(e)
         except Exception as e:
-            log.warning("keep sync failed: %s", e)
-            self._keep = None
+            self._trouble[KEEP] = e
+            http = as_http_error(e)
+            if not (self._keep.reusable and http is not None and http.retryable
+                    and http.status != 401):
+                self._keep = None  # else the session is fine: do not log in again for nothing
             self.keep_message = _("Keep sync failed: {}").format(e)
 
-    def _finished(self, state, message, changed=True, parts=frozenset({KEEP, TASKS, LISTS})):
+    def _finished(self, state, message, changed=True, parts=frozenset({KEEP, TASKS, LISTS}),
+                  trouble=None):
         now = time.time()
         self.last_sync = now
+        trouble = trouble or {}
+        for service in {SERVICE[p] for p in parts}:
+            backoff = self._backoff[service]
+            if service in trouble:
+                pause = backoff.failed(trouble[service])
+                log.warning("%s sync failed (%d in a row), next try in %d s%s: %s", service,
+                            backoff.failures, pause,
+                            ", Google asked to slow down" if backoff.limited else "",
+                            trouble[service])
+            else:
+                if backoff.failures:
+                    log.info("%s sync works again after %d failures", service, backoff.failures)
+                backoff.ok()
         if KEEP in parts:
-            self.last[KEEP] = now  # Keep reports its own trouble in keep_message
+            self.last[KEEP] = None if KEEP in trouble else now  # None: due once the pause is over
         if TASKS in parts:
             self._tasks_state = (state, message)
-            if state not in (OFFLINE, ERROR):  # a failed sync is retried, not counted
+            if TASKS in trouble:
+                self.last[TASKS] = None
+            else:  # also with single changes rejected by Google: no reason to poll more often
                 self.last[TASKS] = now
                 if LISTS in parts:
                     self.last[LISTS] = now
@@ -334,9 +371,4 @@ class SyncManager(GObject.Object):
         if self._again:
             self._again = False
             self.request(1, quiet=self._again_quiet, force=self._again_force)
-        elif state == OFFLINE or (state == ERROR and self.pending):
-            self._backoff = min(max(self._backoff * 2, 30), 15 * 60)
-            self.request(self._backoff, force=True)
-        else:
-            self._backoff = 0
         return False
