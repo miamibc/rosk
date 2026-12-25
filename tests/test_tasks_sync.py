@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 
 from rosk.store.repo import Repo
@@ -187,3 +189,15 @@ def test_list_deleted_on_google_while_lists_skipped(env):
     g.delete_tasklist(work)
     sync.sync(lists=False)  # 404 on its tasks: the lists are re-read and it goes away
     assert [c["title"] for c in repo.store.collections("tasklist")] == ["My Tasks"]
+
+
+def test_task_completed_on_the_phone_stays_in_completed(env):
+    g, repo, sync, work = env
+    iid = repo.quick_add("from Rosk")
+    sync.sync()
+    # Google's mobile app marks what it completes as hidden
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    g.edit(repo.item(iid)["remote_id"], status="completed", completed=now, hidden=True)
+    sync.sync()
+    assert [t["id"] for t in repo.completed_tasks()] == [iid]
+    assert [t["id"] for t in repo.done_today()] == [iid]

@@ -506,7 +506,7 @@ class MainWindow(Adw.ApplicationWindow):
             tops = [t for t in self.repo.tasks_in(cid) if not t["parent_id"]]
             for t in tops:
                 with_children(t)
-            done = [t for t in self.repo.tasks_in(cid, done=True) if not t["parent_id"] and not t["hidden"]]
+            done = [t for t in self.repo.tasks_in(cid, done=True) if not t["parent_id"]]
             if done:
                 header = Gtk.ListBoxRow(selectable=False)
                 header.toggle_completed = True

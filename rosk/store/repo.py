@@ -106,7 +106,7 @@ class Repo:
         today = today or date.today()
         # completed_at is UTC: take a two-day window, then compare local dates
         since = (today - timedelta(days=1)).isoformat()
-        rows = self.store.items("kind='task' AND status='done' AND hidden=0 "
+        rows = self.store.items("kind='task' AND status='done' "
                                 "AND (completed_at>=? OR due_date=?)", (since, today.isoformat()),
                                 order="completed_at DESC")
         return [r for r in rows if r["due_date"] == today.isoformat() or _local_day(r["completed_at"]) == today]
@@ -119,7 +119,7 @@ class Repo:
                                 order="due_date, position, created_at DESC")
 
     def completed_tasks(self, limit=300):
-        return self.store.items("kind='task' AND status='done' AND hidden=0",
+        return self.store.items("kind='task' AND status='done'",
                                 order=f"completed_at DESC LIMIT {int(limit)}")
 
     def notes(self, label_id=None, archived=False):
