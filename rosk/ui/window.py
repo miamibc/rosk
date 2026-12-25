@@ -408,7 +408,7 @@ class MainWindow(Adw.ApplicationWindow):
         return {c["id"]: c["title"] for c in self.repo.tasklists()}
 
     def _add_row(self, item, counts, list_title=None, is_subtask=False):
-        if item["id"] in self.pending_deletes:
+        if item["id"] in self.pending_deletes or item["parent_id"] in self.pending_deletes:
             return None
         row = TaskRow(item, list_title=list_title, subtasks=counts.get(item["id"], (0, 0)),
                       is_subtask=is_subtask)
