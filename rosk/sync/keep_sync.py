@@ -10,6 +10,8 @@ import logging
 import urllib.request
 
 from ..store.db import NOTE_SYNC_FIELDS
+from .backoff import as_http_error
+from .http import HttpError, is_rate_limit, parse_retry_after
 from .merge import three_way
 
 log = logging.getLogger(__name__)
@@ -27,6 +29,35 @@ def _load_gkeepapi():
         raise KeepUnavailable("gkeepapi is not installed") from e
 
 
+HTTP_TIMEOUT = 60  # seconds without an answer
+
+
+def _guarded(adapter_class):
+    """An HTTP adapter that never waits forever and reports 429 and server errors as HttpError.
+    Without it gkeepapi has no timeouts and repeats a request without end while it gets 429."""
+    class Guarded(adapter_class):
+        def send(self, request, stream=False, timeout=None, **kw):
+            resp = super().send(request, stream=stream, timeout=timeout or HTTP_TIMEOUT, **kw)
+            if resp.status_code == 429 or resp.status_code >= 500:
+                retry_after = parse_retry_after(resp.headers.get("Retry-After"))
+                resp.close()
+                raise HttpError(resp.status_code, resp.reason or "", retry_after=retry_after)
+            return resp
+    Guarded.guarded = True
+    return Guarded
+
+
+def guard_http(keep):
+    """Puts the guard on every connection gkeepapi makes, the token requests included."""
+    import gpsoauth
+    from requests.adapters import HTTPAdapter
+
+    if not getattr(gpsoauth.AuthHTTPAdapter, "guarded", False):
+        gpsoauth.AuthHTTPAdapter = _guarded(gpsoauth.AuthHTTPAdapter)
+    for api in (keep._keep_api, keep._reminders_api, keep._media_api):
+        api._session.mount("https://", _guarded(HTTPAdapter)())
+
+
 class KeepSync:
     def __init__(self, store, email, master_token, state_path):
         self.store = store
@@ -34,12 +65,14 @@ class KeepSync:
         self.master_token = master_token
         self.state_path = state_path
         self.keep = None
+        self.reusable = False  # after a failure: the tree has no half-sent local changes
         self.media_failed = set()  # blobs Google would not serve: not retried until restart
 
     # ---------- session ----------
     def _login(self):
         gkeepapi = _load_gkeepapi()
         keep = gkeepapi.Keep()
+        guard_http(keep)
         state = None
         if self.state_path.exists():
             try:
@@ -299,12 +332,15 @@ class KeepSync:
     def sync(self):
         if self.keep is None:
             self._login()
+        self.reusable = True
         self.keep.sync()
         self._pull()
+        self.reusable = False  # from here a failure leaves changes in the tree: start afresh
         handled = self._push()
         if handled:
             self.keep.sync()
             self._commit(handled)
+        self.reusable = True
         self._save_state()
         self._fetch_media()
         return len(handled)
@@ -345,6 +381,11 @@ class KeepSync:
                     data = resp.read()
             except Exception as e:
                 log.warning("cannot download %s: %s", blob_id, e)
+                http = as_http_error(e)
+                if http is not None and is_rate_limit(http.status, http.body):
+                    raise http from e  # stop everything, not only the downloads
+                if http is not None and (http.status == 0 or http.status >= 500):
+                    break  # the connection or the server, not this image: the next sync goes on
                 self.media_failed.add(blob_id)
                 continue
             tmp = media_dir / (name + ".part")

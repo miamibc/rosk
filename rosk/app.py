@@ -81,7 +81,7 @@ class RoskApp(Adw.Application):
             self.sync.enabled = False
         self.sync.request(1)
         GLib.timeout_add_seconds(60, self._minute_tick)
-        GLib.idle_add(self._minute_tick)
+        GLib.idle_add(lambda: (self._minute_tick(), False)[1])  # once: the tick itself repeats
         GLib.idle_add(self._enable_extension_once)
 
     def _enable_extension_once(self):
