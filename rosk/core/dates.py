@@ -1,6 +1,6 @@
 """Deadline states and short, relative chip texts."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from ..i18n import C_, _
 
@@ -19,6 +19,16 @@ def parse_iso(value):
     if isinstance(value, date):
         return value
     return date.fromisoformat(value[:10])
+
+
+def local_day(ts):
+    """Local calendar date of a UTC ISO timestamp like 2026-12-01T10:00:00.000Z."""
+    if not ts:
+        return None
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
+    except ValueError:
+        return None
 
 
 def due_state(due, today=None):

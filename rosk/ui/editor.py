@@ -266,7 +266,7 @@ class Editor(Gtk.Box):
             box.append(lg)
 
         if item["completed_at"] and item["status"] == "done":
-            done = Gtk.Label(label=_("Completed {}").format(item["completed_at"][:10]), xalign=0)
+            done = Gtk.Label(label=_("Completed {}").format(dates.local_day(item["completed_at"]) or ""), xalign=0)
             done.add_css_class("dim-label")
             box.append(done)
         return box

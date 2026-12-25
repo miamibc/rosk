@@ -486,7 +486,7 @@ class MainWindow(Adw.ApplicationWindow):
         elif self.view == COMPLETED:
             current = None
             for i in self.repo.completed_tasks():
-                day = dates.parse_iso((i["completed_at"] or "")[:10] or None)
+                day = dates.local_day(i["completed_at"])
                 if day is None:
                     heading = _("Earlier")
                 elif day == today:

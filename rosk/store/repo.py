@@ -5,22 +5,11 @@ for synchronization in the same transaction.
 """
 
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
-from ..core import quickparse
+from ..core import dates, quickparse
 from ..i18n import _
 from .db import Store, now_iso
-
-
-def _local_day(ts):
-    """Local calendar date of a UTC ISO timestamp like 2026-12-01T10:00:00.000Z."""
-    if not ts:
-        return None
-    try:
-        return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
-    except ValueError:
-        return None
-
 
 UPCOMING_DAYS = 7  # default length of the Upcoming view
 TASK_MOVE_FIELDS = {"collection_id", "parent_id", "position"}
@@ -109,7 +98,7 @@ class Repo:
         rows = self.store.items("kind='task' AND status='done' "
                                 "AND (completed_at>=? OR due_date=?)", (since, today.isoformat()),
                                 order="completed_at DESC")
-        return [r for r in rows if r["due_date"] == today.isoformat() or _local_day(r["completed_at"]) == today]
+        return [r for r in rows if r["due_date"] == today.isoformat() or dates.local_day(r["completed_at"]) == today]
 
     def upcoming_tasks(self, today=None):
         """Open tasks due in the next upcoming_days() days."""
